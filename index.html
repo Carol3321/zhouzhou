@@ -27,7 +27,7 @@
     } catch (e) { window.__prefetch = null; }
   })();
 </script>
-<title>希望你的每天都是圣诞🎄</title>
+<title>MERRY CHRISTMAS</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='44'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
 <style>
 body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Times New Roman', serif; }
@@ -64,7 +64,7 @@ body { margin: 0; overflow: hidden; background-color: #000; font-family: 'Times 
 h1 {
  color: #fceea7; margin: 0; font-weight: 400;
  /* 文案从 8 字变成 12 字，字号按实际字数反推，保证手机上一行放得下不被裁 */
- font-size: min(52px, calc((100vw - 44px) / 12.4));
+ font-size: min(52px, calc((100vw - 44px) / 13.2));
  letter-spacing: 0.06em;
  margin-right: -0.06em;      /* 抵消末字后的字距，保证视觉居中 */
  line-height: 1.22;
@@ -84,24 +84,6 @@ h1 .emoji {
  font-size: 0.84em;
  margin-left: 0.06em;
  vertical-align: -0.02em;
-}
-
-/* 标题下方的署名 */
-.signature {
- margin-top: 10px;
- font-family: 'Songti SC', 'STSong', 'Noto Serif CJK SC', 'Source Han Serif SC', Georgia, 'Times New Roman', serif;
- font-size: clamp(17px, 4vw, 30px);
- font-weight: 600;
- font-style: normal;        /* 中文没有真斜体，斜体是伪斜，别用 */
- line-height: 1.25;
- letter-spacing: 0.14em;
- margin-right: -0.14em;     /* 抵消末字的字距，保证视觉居中 */
- white-space: nowrap;
- background: linear-gradient(to bottom, #fff6d5, #d4af37 55%, #a97e12);
- -webkit-background-clip: text; -webkit-text-fill-color: transparent;
- filter: drop-shadow(0 0 28px rgba(255, 217, 102, 0.45));
- opacity: 0.95;
- user-select: none;
 }
 
 /* 教程按钮组：贴左下角，与中间的底部状态条排成同一行、同一条基线
@@ -425,8 +407,7 @@ h1 .emoji {
 <div id="canvas-container"></div>
 
 <div id="ui-layer">
- <h1>希望你的每天都是圣诞<span class="emoji">🎄</span></h1>
- <div class="signature">来自你的小粉丝</div>
+ <h1>MERRY CHRISTMAS</h1>
 
  <div class="upload-wrapper">
  <button id="tutorial-btn" class="upload-btn ghost" type="button">手势教程</button>
@@ -524,7 +505,7 @@ h1 .emoji {
  </div>
 </div>
 
-<script type="module" src="assets/bundle.js"></script>
+<script type="module" src="assets/bundle.js?v=20261212a"></script>
 <script>
 // ---------------- 手势教程 ----------------
 (() => {

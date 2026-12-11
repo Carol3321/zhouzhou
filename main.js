@@ -22,6 +22,11 @@ const STATE = {
 
 let scene, camera, renderer, composer;
 let mainGroup;
+// 飘雪独立挂在 scene 上：聚合模式下 mainGroup 以 0.3rad/s 持续自转，
+// 雪若挂在里面会跟着整片绕圈，一眼看出是假的
+let snowGroup = null;
+let snowTanHalfFov = Math.tan(THREE.MathUtils.degToRad(42) / 2);
+let snowAspect = 1;
 let treeStar = null;            // 树顶五角星，每帧转向镜头
 const _starQuat = new THREE.Quaternion();
 let clock = new THREE.Clock();
@@ -99,6 +104,9 @@ function initThree() {
   // 整体下移一点，给顶部标题（Happy New Year / X And H）留出呼吸空间
   mainGroup.position.y = -1.2;
   scene.add(mainGroup);
+  // 背景飘雪：scene 的直接子节点，不参与树的旋转
+  snowGroup = new THREE.Group();
+  scene.add(snowGroup);
 }
 
 function setupEnvironment() {
@@ -215,6 +223,8 @@ class Particle {
     );
   }
   update(dt, mode, focusTargetMesh) {
+    // 背景飘雪自成一套运动逻辑，与树的聚合/散开/特写无关
+    if (this.isDust) { this.updateSnow(dt); return; }
     let target = this.posTree;
     if (mode === 'SCATTER') target = this.posScatter;
     else if (mode === 'FOCUS') {
@@ -241,16 +251,48 @@ class Particle {
       this.mesh.lookAt(camera.position);
     }
     let s = this.baseScale;
-    if (this.isDust) {
-      s = this.baseScale * (0.8 + 0.4 * Math.sin(clock.elapsedTime * 4 + this.mesh.id));
-      if (mode === 'TREE') s = 0;
-    } else if (mode === 'SCATTER' && this.type === 'PHOTO') {
+    if (mode === 'SCATTER' && this.type === 'PHOTO') {
       s = this.baseScale * 2.5;
     } else if (mode === 'FOCUS') {
       if (isFocusTarget) s = this.focusScaleFor();   // 按视口自适应放大，手机竖屏也不会被裁
       else s = this.baseScale * 0.8;
     }
     this.mesh.scale.lerp(_tmpScale.set(s, s, s), 1 - Math.exp(-4 * dt));
+  }
+
+  /**
+   * 匀速下落：把归一化坐标换算成当前取景框里的世界坐标。
+   * 相机在 (0, 2, z)，朝 -Z 看，所以画面中心轴就是 y = camera.position.y，
+   * 半高 = tan(fov/2) × 到该颗粒的距离。乘 1.15 留出画面外的余量，
+   * 免得颗粒在边缘突然出现／消失。
+   */
+  updateSnow(dt) {
+    const halfH = snowTanHalfFov * Math.max(camera.position.z - this.snowZ, 1) * 1.15;
+    const halfW = halfH * snowAspect;
+
+    this.snowNY -= (this.snowFall * dt) / halfH;   // 匀速，不做重力加速
+    this.snowNX += (this.snowDrift * dt) / halfW;
+
+    if (this.snowNY < -1.12) {
+      // 落出下沿 → 从顶部重生，顺便换个横向位置和景深，避免看出循环
+      this.snowNY = 1.12;
+      this.snowNX = Math.random() * 2 - 1;
+      this.snowZ = -18 + Math.random() * 46;
+    }
+    if (this.snowNX > 1.12) this.snowNX = -1.12;
+    else if (this.snowNX < -1.12) this.snowNX = 1.12;
+
+    this.mesh.position.set(
+      this.snowNX * halfW,
+      camera.position.y + this.snowNY * halfH,
+      this.snowZ
+    );
+    // 轻微自转，避免所有颗粒朝向完全一致显得死板
+    this.mesh.rotation.x += this.spinSpeed.x * 0.35 * dt;
+    this.mesh.rotation.y += this.spinSpeed.y * 0.35 * dt;
+    // 亮度呼吸：很轻微的闪烁，像雪的反光
+    const tw = 0.85 + 0.15 * Math.sin(clock.elapsedTime * 1.5 + this.snowPhase);
+    this.mesh.scale.setScalar(this.baseScale * tw);
   }
 
   /** 特写时放多大：占屏幕高度 66%、宽度 88%，两者取小，保证不裁切也不挡标题 */
@@ -272,6 +314,9 @@ function updateViewMetrics() {
   const dist = Math.max(camera.position.z - 35, 1);
   viewMetrics.h = 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2) * dist;
   viewMetrics.w = viewMetrics.h * camera.aspect;
+  // 飘雪按当前取景框实时换算，窗口缩放 / 竖屏手机都不会留四角空白
+  snowTanHalfFov = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2);
+  snowAspect = camera.aspect;
 }
 
 /** 五角星：外顶点半径 outer、内凹半径 inner，挤一点厚度让金属材质有明暗 */
@@ -339,14 +384,30 @@ function createParticles() {
   mainGroup.add(photoMeshGroup);
 }
 
+/**
+ * 背景飘雪：复用原来「散开」时那批小颗粒（四面体雪絮），改成常驻背景 + 匀速下落。
+ * 与旧版的三个区别：
+ *  1) 挂在 snowGroup 而不是 mainGroup —— 否则跟着树一起自转
+ *  2) 不再 lerp 到 posTree / posScatter，改由归一化坐标实时换算屏幕位置，
+ *     所以无论聚合还是散开都铺满，窗口缩放也自动适配
+ *  3) 匀速下落（不加速），落出下沿后从顶部重生，横向带一点漂移
+ */
 function createDust() {
   const geo = new THREE.TetrahedronGeometry(0.08, 0);
-  const mat = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.8 });
-  for(let i=0; i<CONFIG.particles.dustCount; i++) {
+  // 纯白、自发光：不参与灯光计算，亮度稳定
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85 });
+  for (let i = 0; i < CONFIG.particles.dustCount; i++) {
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.scale.setScalar(0.5 + Math.random());
-    mainGroup.add(mesh);
-    particleSystem.push(new Particle(mesh, 'DUST', true));
+    mesh.scale.setScalar(0.55 + Math.random() * 0.9);
+    snowGroup.add(mesh);
+    const p = new Particle(mesh, 'DUST', true);
+    p.snowNX = Math.random() * 2 - 1;          // 归一化的横向位置 [-1,1]
+    p.snowNY = Math.random() * 2 - 1;          // 归一化的纵向位置 [-1,1]
+    p.snowZ = -18 + Math.random() * 46;        // 景深：-18 远处、+28 近处
+    p.snowFall = 1.3 + Math.random() * 1.7;    // 世界单位/秒，匀速
+    p.snowDrift = (Math.random() - 0.5) * 0.55;
+    p.snowPhase = Math.random() * Math.PI * 2;
+    particleSystem.push(p);
   }
 }
 
